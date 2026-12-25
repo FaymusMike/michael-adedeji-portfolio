@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
   ArrowRight,
@@ -12,6 +12,7 @@ import {
   ChevronRight,
   Clock,
   Code2,
+  Copy,
   Database,
   ExternalLink,
   Github,
@@ -40,6 +41,9 @@ const NAV_LINKS = [
   { id: 'process', label: 'How I Work' },
   { id: 'contact', label: 'Contact' },
 ];
+
+// Module-level constant so the reference is stable across renders.
+const NAV_IDS = NAV_LINKS.map((l) => l.id);
 
 const EXPERTISE = [
   {
@@ -211,18 +215,6 @@ const PROJECTS = [
     live: 'https://augustinecareerapp.netlify.app/',
     repo: 'https://github.com/FaymusMike/career-guidiance-info-system',
   },
-  //{
-  //  id: 'my-new-project',
-    //name: 'Project Name',
-    //subtitle: 'Short subtitle',
-    //category: 'Business Workflow', // or 'Security & APIs' or 'Education'
-    //description: 'A short, accurate description.',
-    //features: ['Feature 1', 'Feature 2'],
-    //tags: ['React', 'Firebase'],
-    //image: '/images/projects/my-new-project.png',
-    //live: 'https://your-live-url.com',
-    //repo: 'https://github.com/FaymusMike/your-repo',
-  //}
 ];
 
 const PROJECT_FILTERS = ['All', 'Business Workflow', 'Security & APIs', 'Education'];
@@ -273,6 +265,91 @@ const CONTACT = {
 };
 
 /* ----------------------------------------------------------------
+   EMAIL TEMPLATES & MAILTO BUILDER
+---------------------------------------------------------------- */
+
+const EMAIL_TEMPLATES = {
+  hire: {
+    subject: 'Professional Opportunity – Frontend Software Engineer',
+    body: [
+      'Hello Michael,',
+      '',
+      'My name is [Your Name], and I am reaching out regarding a professional opportunity.',
+      '',
+      'Company/Organisation: [Company Name]',
+      'Position/Role: [Job Title]',
+      'Opportunity Type: [Remote Employment / Contract / Freelance / Part-Time / Project-Based]',
+      '',
+      'Brief Description of the Opportunity:',
+      '[Please provide a brief description of the opportunity.]',
+      '',
+      'Expected Start Date: [Optional]',
+      '',
+      'Additional Information:',
+      '[Include any other relevant information.]',
+      '',
+      'I would appreciate the opportunity to discuss this further with you.',
+      '',
+      'Best regards,',
+      '[Your Name]',
+    ].join('\n'),
+  },
+  project: {
+    subject: 'Project Enquiry – Web Development',
+    body: [
+      'Hello Michael,',
+      '',
+      'I would like to discuss a potential web development project with you.',
+      '',
+      'My Name: [Your Name]',
+      'Company/Business: [Company Name, if applicable]',
+      'Project Type: [Website Development / Web Application / Dashboard / Business Automation / API Integration / Other]',
+      '',
+      'Project Description:',
+      '[Briefly explain what you want to build or the problem you want to solve.]',
+      '',
+      'Expected Timeline: [Optional]',
+      'Estimated Budget: [Optional]',
+      '',
+      'Additional Requirements:',
+      '[Include any specific requirements or expectations.]',
+      '',
+      'I look forward to discussing this project with you.',
+      '',
+      'Best regards,',
+      '[Your Name]',
+    ].join('\n'),
+  },
+  general: {
+    subject: 'General Enquiry – Michael Adedeji Fayoyiwa',
+    body: [
+      'Hello Michael,',
+      '',
+      'I am contacting you regarding the following:',
+      '',
+      'Name: [Your Name]',
+      'Organisation: [Optional]',
+      'Subject of Enquiry: [Your Subject]',
+      '',
+      'Message:',
+      '[Write your message here.]',
+      '',
+      'Thank you for your time. I look forward to hearing from you.',
+      '',
+      'Best regards,',
+      '[Your Name]',
+    ].join('\n'),
+  },
+};
+
+function buildMailto(templateKey = 'general', to = CONTACT.email) {
+  const template = EMAIL_TEMPLATES[templateKey] || EMAIL_TEMPLATES.general;
+  const subject = encodeURIComponent(template.subject);
+  const body = encodeURIComponent(template.body);
+  return `mailto:${to}?subject=${subject}&body=${body}`;
+}
+
+/* ----------------------------------------------------------------
    HOOKS
 ---------------------------------------------------------------- */
 
@@ -298,22 +375,67 @@ function useActiveSection(ids) {
   return active;
 }
 
+/**
+ * Reveal animation hook.
+ * - Observes all current [data-reveal] elements.
+ * - Uses a MutationObserver so newly rendered elements (e.g. after project
+ *   category filtering) are observed and revealed as well.
+ * - Cleans up both observers on unmount.
+ */
 function useReveal() {
   useEffect(() => {
-    const els = document.querySelectorAll('[data-reveal]');
-    const observer = new IntersectionObserver(
+    const revealed = new WeakSet();
+
+    const revealObserver = new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {
           if (entry.isIntersecting) {
             entry.target.classList.add('is-revealed');
-            observer.unobserve(entry.target);
+            revealObserver.unobserve(entry.target);
           }
         });
       },
       { threshold: 0.12, rootMargin: '0px 0px -60px 0px' }
     );
-    els.forEach((el) => observer.observe(el));
-    return () => observer.disconnect();
+
+    const observeAll = (root = document) => {
+      const els = root.querySelectorAll?.('[data-reveal]') ?? [];
+      els.forEach((el) => {
+        if (revealed.has(el)) return;
+        revealed.add(el);
+        revealObserver.observe(el);
+      });
+    };
+
+    observeAll();
+
+    // Re-observe elements added after mount (filter changes, modal content, etc.).
+    const mutationObserver = new MutationObserver((mutations) => {
+      for (const mutation of mutations) {
+        mutation.addedNodes.forEach((node) => {
+          if (node.nodeType !== 1) return;
+          if (node.matches?.('[data-reveal]')) {
+            if (!revealed.has(node)) {
+              revealed.add(node);
+              revealObserver.observe(node);
+            }
+          }
+          node.querySelectorAll?.('[data-reveal]').forEach((el) => {
+            if (!revealed.has(el)) {
+              revealed.add(el);
+              revealObserver.observe(el);
+            }
+          });
+        });
+      }
+    });
+
+    mutationObserver.observe(document.body, { childList: true, subtree: true });
+
+    return () => {
+      revealObserver.disconnect();
+      mutationObserver.disconnect();
+    };
   }, []);
 }
 
@@ -327,9 +449,14 @@ function App() {
   const [showTop, setShowTop] = useState(false);
   const [filter, setFilter] = useState('All');
   const [selectedProject, setSelectedProject] = useState(null);
+  const [copiedEmail, setCopiedEmail] = useState(false);
 
-  const activeSection = useActiveSection(NAV_LINKS.map((l) => l.id));
+  const activeSection = useActiveSection(NAV_IDS);
   useReveal();
+
+  const modalRef = useRef(null);
+  const lastFocusedRef = useRef(null);
+  const copyTimerRef = useRef(null);
 
   useEffect(() => {
     const onScroll = () => {
@@ -347,6 +474,68 @@ function App() {
     };
   }, [menuOpen, selectedProject]);
 
+  // Close mobile menu on Escape.
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKey = (e) => {
+      if (e.key === 'Escape') setMenuOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [menuOpen]);
+
+  // Modal: Escape to close, focus in, focus trap, restore focus.
+  useEffect(() => {
+    if (!selectedProject) return;
+
+    lastFocusedRef.current = document.activeElement;
+
+    // Focus the modal container after it mounts.
+    const focusTarget = modalRef.current;
+    if (focusTarget) {
+      // Small timeout ensures the element is rendered.
+      setTimeout(() => focusTarget.focus(), 0);
+    }
+
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setSelectedProject(null);
+        return;
+      }
+      if (e.key !== 'Tab') return;
+      const root = modalRef.current;
+      if (!root) return;
+      const focusables = root.querySelectorAll(
+        'a[href], button:not([disabled]), textarea, input, select, [tabindex]:not([tabindex="-1"])'
+      );
+      if (!focusables.length) return;
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      if (lastFocusedRef.current && lastFocusedRef.current.focus) {
+        lastFocusedRef.current.focus();
+      }
+    };
+  }, [selectedProject]);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
+
   const filteredProjects = useMemo(
     () => (filter === 'All' ? PROJECTS : PROJECTS.filter((p) => p.category === filter)),
     [filter]
@@ -358,6 +547,30 @@ function App() {
     const el = document.getElementById(id);
     if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
+
+  const handleCopyEmail = useCallback(async () => {
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(CONTACT.email);
+      } else {
+        // Fallback for very old browsers.
+        const el = document.createElement('textarea');
+        el.value = CONTACT.email;
+        el.setAttribute('readonly', '');
+        el.style.position = 'absolute';
+        el.style.left = '-9999px';
+        document.body.appendChild(el);
+        el.select();
+        document.execCommand('copy');
+        document.body.removeChild(el);
+      }
+      setCopiedEmail(true);
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => setCopiedEmail(false), 2200);
+    } catch {
+      // Silent failure — user still has the mailto link.
+    }
+  }, []);
 
   return (
     <div className="app">
@@ -385,7 +598,10 @@ function App() {
           </nav>
 
           <div className="nav__actions">
-            <a href={`mailto:${CONTACT.email}`} className="btn btn--primary btn--sm nav__cta">
+            <a
+              href={buildMailto('hire')}
+              className="btn btn--primary btn--sm nav__cta"
+            >
               Hire Me
               <ArrowRight size={15} strokeWidth={2.4} />
             </a>
@@ -393,6 +609,7 @@ function App() {
               className="nav__toggle"
               aria-label={menuOpen ? 'Close menu' : 'Open menu'}
               aria-expanded={menuOpen}
+              aria-controls="mobile-navigation"
               onClick={() => setMenuOpen((v) => !v)}
             >
               {menuOpen ? <X size={22} /> : <Menu size={22} />}
@@ -401,7 +618,10 @@ function App() {
         </div>
 
         {/* Mobile menu */}
-        <div className={`mobile-menu ${menuOpen ? 'is-open' : ''}`}>
+        <div
+          id="mobile-navigation"
+          className={`mobile-menu ${menuOpen ? 'is-open' : ''}`}
+        >
           <nav aria-label="Mobile">
             {NAV_LINKS.map((link) => (
               <a
@@ -414,8 +634,8 @@ function App() {
                 <ChevronRight size={16} />
               </a>
             ))}
-            <a href={`mailto:${CONTACT.email}`} className="btn btn--primary mobile-menu__cta">
-              <Mail size={16} /> {CONTACT.email}
+            <a href={buildMailto('hire')} className="btn btn--primary mobile-menu__cta">
+              <Mail size={16} /> Hire Me
             </a>
           </nav>
         </div>
@@ -466,7 +686,7 @@ function App() {
                 <a href={CONTACT.linkedin} target="_blank" rel="noreferrer noopener" aria-label="LinkedIn">
                   <Linkedin size={18} /> <span>LinkedIn</span>
                 </a>
-                <a href={`mailto:${CONTACT.email}`} aria-label="Email">
+                <a href={buildMailto('general')} aria-label="Email">
                   <Mail size={18} /> <span>Email</span>
                 </a>
               </div>
@@ -578,7 +798,12 @@ function App() {
 
             <div className="expertise__grid">
               {EXPERTISE.map((group, i) => (
-                <article key={group.title} className="expertise__card" data-reveal style={{ transitionDelay: `${i * 40}ms` }}>
+                <article
+                  key={group.title}
+                  className="expertise__card"
+                  data-reveal
+                  style={{ transitionDelay: `${i * 40}ms` }}
+                >
                   <div className="expertise__icon">
                     <group.icon size={20} />
                   </div>
@@ -612,8 +837,10 @@ function App() {
               {PROJECT_FILTERS.map((f) => (
                 <button
                   key={f}
+                  type="button"
                   onClick={() => setFilter(f)}
                   className={`filter-chip ${filter === f ? 'is-active' : ''}`}
+                  aria-pressed={filter === f}
                 >
                   {f}
                 </button>
@@ -629,6 +856,7 @@ function App() {
                   style={{ transitionDelay: `${i * 50}ms` }}
                 >
                   <button
+                    type="button"
                     className="project-card__media"
                     onClick={() => setSelectedProject(project)}
                     aria-label={`View details for ${project.name}`}
@@ -705,7 +933,12 @@ function App() {
 
             <div className="process__grid">
               {PROCESS_STEPS.map((step, i) => (
-                <div key={step.num} className="process__step" data-reveal style={{ transitionDelay: `${i * 60}ms` }}>
+                <div
+                  key={step.num}
+                  className="process__step"
+                  data-reveal
+                  style={{ transitionDelay: `${i * 60}ms` }}
+                >
                   <div className="process__num">{step.num}</div>
                   <div className="process__icon">
                     <step.icon size={18} />
@@ -736,7 +969,7 @@ function App() {
                   solve real problems.
                 </p>
                 <div className="availability__actions">
-                  <a href={`mailto:${CONTACT.email}`} className="btn btn--primary">
+                  <a href={buildMailto('project')} className="btn btn--primary">
                     Start a Conversation <Mail size={16} />
                   </a>
                   <a
@@ -776,7 +1009,7 @@ function App() {
                 <h3>{CONTACT.name}</h3>
                 <p>Frontend Software Engineer · Lagos, Nigeria</p>
 
-                <a href={`mailto:${CONTACT.email}`} className="contact__row">
+                <a href={buildMailto('general')} className="contact__row">
                   <span className="contact__row-icon"><Mail size={18} /></span>
                   <div>
                     <strong>Email</strong>
@@ -802,6 +1035,16 @@ function App() {
                   </div>
                   <ArrowUpRight size={16} className="contact__row-arrow" />
                 </a>
+
+                <button
+                  type="button"
+                  className="contact__copy"
+                  onClick={handleCopyEmail}
+                  aria-live="polite"
+                >
+                  <Copy size={14} />
+                  {copiedEmail ? 'Email copied to clipboard' : 'Copy email address'}
+                </button>
               </div>
 
               <div className="contact__cta" data-reveal>
@@ -811,7 +1054,7 @@ function App() {
                   role you're hiring for. I'll respond with a clear answer on fit and next
                   steps.
                 </p>
-                <a href={`mailto:${CONTACT.email}`} className="btn btn--primary">
+                <a href={buildMailto('general')} className="btn btn--primary">
                   Send an Email <Mail size={16} />
                 </a>
               </div>
@@ -830,6 +1073,7 @@ function App() {
 
       {/* ---------------- BACK TO TOP ---------------- */}
       <button
+        type="button"
         className={`back-to-top ${showTop ? 'is-visible' : ''}`}
         onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
         aria-label="Back to top"
@@ -843,14 +1087,20 @@ function App() {
           className="modal"
           role="dialog"
           aria-modal="true"
-          aria-label={`${selectedProject.name} details`}
+          aria-labelledby="project-modal-title"
           onClick={() => setSelectedProject(null)}
         >
-          <div className="modal__card" onClick={(e) => e.stopPropagation()}>
+          <div
+            className="modal__card"
+            ref={modalRef}
+            tabIndex={-1}
+            onClick={(e) => e.stopPropagation()}
+          >
             <button
+              type="button"
               className="modal__close"
               onClick={() => setSelectedProject(null)}
-              aria-label="Close"
+              aria-label="Close project details"
             >
               <X size={20} />
             </button>
@@ -861,13 +1111,18 @@ function App() {
                 alt={`${selectedProject.name} screenshot`}
                 onError={(e) => {
                   e.currentTarget.style.display = 'none';
+                  e.currentTarget.parentElement.classList.add('is-placeholder');
                 }}
               />
+              <div className="modal__media-placeholder" aria-hidden="true">
+                <span>{selectedProject.name}</span>
+                <small>{selectedProject.subtitle}</small>
+              </div>
             </div>
 
             <div className="modal__body">
               <span className="project-card__cat">{selectedProject.category}</span>
-              <h2>{selectedProject.name}</h2>
+              <h2 id="project-modal-title">{selectedProject.name}</h2>
               <p className="modal__subtitle">{selectedProject.subtitle}</p>
               <p className="modal__desc">{selectedProject.description}</p>
 
