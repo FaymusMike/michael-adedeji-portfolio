@@ -215,6 +215,81 @@ const PROJECTS = [
     live: 'https://augustinecareerapp.netlify.app/',
     repo: 'https://github.com/FaymusMike/career-guidiance-info-system',
   },
+  {
+    id: 'opara-stockflow',
+    name: 'OparaStockFlow',
+    subtitle: 'Stock Market Monitoring Dashboard',
+    category: 'Business Workflow',
+    description:
+      'A stock-market dashboard concept featuring market information panels, visual charts, search functionality and a watchlist-oriented interface.',
+    features: [
+      'Stock information dashboard',
+      'Market chart visualisation',
+      'Stock search interface',
+      'Watchlist display',
+      'Responsive dashboard layout',
+    ],
+    tags: ['JavaScript', 'HTML5', 'CSS3', 'Chart.js'],
+    image: '/images/projects/opara-stockflow.png',
+    live: 'https://oostockie.netlify.app/',
+    repo: 'https://github.com/FaymusMike/OparaStockMarket',
+  },
+  {
+    id: 'abu-library-pmis',
+    name: 'ABU Library PMIS',
+    subtitle: 'Personnel Management Information System',
+    category: 'Business Workflow',
+    description:
+      'A client-oriented personnel management system prototype developed for an ABU Library environment, bringing staff administration and library personnel workflows into a unified interface.',
+    features: [
+      'Personnel management dashboard',
+      'Staff record management interface',
+      'Library administration sections',
+      'Leave management interface',
+      'Dashboard reporting and visualisation',
+    ],
+    tags: ['JavaScript', 'Bootstrap 5', 'Chart.js', 'HTML5', 'CSS3'],
+    image: '/images/projects/abu-library-pmis.png',
+    live: 'https://inyanglibrarypmisystem.netlify.app/',
+    repo: 'https://github.com/FaymusMike/PMISystem',
+  },
+  {
+    id: 'grade-evaluation-system',
+    name: 'Grade Evaluation System',
+    subtitle: 'Academic Results & Grade Management',
+    category: 'Education',
+    description:
+      'An academic grade management application with dedicated authentication and dashboard interfaces for organising and presenting student assessment information.',
+    features: [
+      'Academic grade management interface',
+      'Dashboard and results overview',
+      'Login and password recovery pages',
+      'Academic information organisation',
+    ],
+    tags: ['JavaScript', 'HTML5', 'CSS3', 'Education'],
+    image: '/images/projects/grade-evaluation.png',
+    live: 'https://egradingsystem.netlify.app/',
+    repo: 'https://github.com/FaymusMike/GRADE-EVALUATION-SYSTEM',
+  },
+  {
+    id: 'fraud-detection',
+    name: 'Fraud Detection',
+    subtitle: 'Fraud Monitoring & Alert Management Dashboard',
+    category: 'Security & APIs',
+    description:
+      'A fraud monitoring dashboard concept featuring alert management pages, a central dashboard and structured interfaces for organising fraud-related investigation activities.',
+    features: [
+      'Fraud monitoring dashboard',
+      'Alert management interface',
+      'New alert workflow',
+      'Login interface',
+      'Organised fraud-related information views',
+    ],
+    tags: ['JavaScript', 'HTML5', 'CSS3', 'Security Dashboard'],
+    image: '/images/projects/fraud-detection.png',
+    live: 'https://gods-eye.netlify.app/',
+    repo: 'https://github.com/FaymusMike/Fraud-Detection',
+  },
 ];
 
 const PROJECT_FILTERS = ['All', 'Business Workflow', 'Security & APIs', 'Education'];
